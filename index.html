@@ -1,0 +1,1046 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>수업 일지</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <style>
+        :root {
+            --primary-500: #f43f5e;
+            --primary-200: #d8b4fe;
+            --primary-100: #e9d5ff;
+            --primary-50: #fffbe6;
+            --primary-700: #be185d;
+            --primary-800: #9f1239;
+            --accent-color: #f9a8d4;
+            --secondary-bg-color: #ffffff;
+            --primary-bg-color: #fffbe6;
+            --text-color: #4a4a4a;
+        }
+
+        @font-face {
+            font-family: 'OngleipParkDahyeon';
+            src: url('https://cdn.jsdelivr.net/gh/projectnoonnu/2411-3@1.0/Ownglyph_ParkDaHyun.woff2') format('woff2');
+            font-weight: normal;
+            font-display: swap;
+        }
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;700&display=swap');
+        body {
+            font-family: 'OngleipParkDahyeon', 'Noto Sans KR', sans-serif;
+            background-color: var(--primary-bg-color);
+            color: var(--text-color);
+        }
+        .container {
+            max-width: 100%;
+            overflow-x: auto;
+        }
+        .timetable-table {
+            /* 모바일 화면에서 스크롤을 방지하기 위해 최소 너비 제거 */
+            /* min-width: 600px; */
+            min-width: 100%; /* 너비를 100%로 설정하여 가로 스크롤을 방지 */
+        }
+        .class-cell {
+            position: relative;
+            cursor: pointer;
+            transition: background-color 0.3s ease;
+        }
+        .class-info {
+            padding: 8px;
+            border-radius: 8px;
+            background-color: var(--secondary-bg-color);
+            box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+            transition: transform 0.2s ease-in-out;
+        }
+        .class-info:hover {
+            transform: translateY(-2px);
+        }
+        .pink-cell {
+            background-color: var(--accent-color) !important;
+        }
+        .input-group {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+        .input-field {
+            width: 100%;
+            padding: 4px 8px;
+            border: 1px solid var(--primary-200);
+            border-radius: 6px;
+            background-color: var(--primary-50);
+        }
+        .modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.5);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 50;
+        }
+        .modal-content {
+            background-color: var(--primary-bg-color);
+            padding: 24px;
+            border-radius: 12px;
+            box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+            max-height: 80vh;
+            overflow-y: auto;
+            max-width: 90%;
+            width: 400px;
+        }
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid var(--primary-200);
+            padding-bottom: 12px;
+            margin-bottom: 12px;
+        }
+        .student-list {
+            display: grid;
+            gap: 8px;
+        }
+        .student-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px;
+            border-radius: 8px;
+            background-color: #f9fafb;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+        .student-item:hover {
+            background-color: #ede9fe;
+        }
+        .student-item.selected {
+            background-color: var(--primary-200);
+            font-weight: bold;
+        }
+        .monthly-class-card {
+            background-color: var(--secondary-bg-color);
+        }
+        .monthly-class-card.absent-card {
+            background-color: var(--accent-color);
+        }
+        #feedback-message {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background-color: #4CAF50;
+            color: white;
+            padding: 15px;
+            border-radius: 10px;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+            z-index: 1000;
+            opacity: 0;
+            transition: opacity 0.5s ease-in-out;
+        }
+        .upload-icon, .color-icon {
+            transition: transform 0.3s ease-in-out;
+        }
+        .upload-icon:hover, .color-icon:hover {
+            transform: scale(1.1);
+        }
+        .theme-button {
+            padding: 8px 12px;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: bold;
+            transition: background-color 0.2s, transform 0.2s;
+        }
+        .theme-button:hover {
+            transform: translateY(-2px);
+        }
+        .theme-button.warm {
+            background-color: #f9a8d4;
+            color: #7e22ce;
+        }
+        .theme-button.cool {
+            background-color: #90d3e5;
+            color: #1a5171;
+        }
+        .theme-button.forest {
+            background-color: #a8d67c;
+            color: #2e4d1f;
+        }
+        /* 추가된 반응형 스타일 */
+        @media (max-width: 640px) {
+            body {
+                font-size: 14px;
+            }
+            .modal-content {
+                padding: 16px;
+                width: 95%;
+            }
+            .modal-header h2 {
+                font-size: 1.25rem; /* 20px */
+            }
+            .class-cell {
+                padding: 4px;
+            }
+            .timetable-table th, .timetable-table td {
+                padding: 4px;
+                font-size: 10px;
+            }
+            .timetable-table .font-bold {
+                font-size: 12px;
+            }
+            .input-field {
+                font-size: 10px;
+            }
+            .monthly-class-card {
+                padding: 4px;
+                font-size: 8px;
+            }
+            .monthly-class-card .font-bold {
+                font-size: 10px;
+            }
+            #app h1 {
+                font-size: 1.875rem; /* 30px */
+            }
+            #app .flex {
+                flex-direction: column;
+                align-items: center;
+            }
+            #app .flex > div {
+                margin-top: 10px;
+            }
+            #app .flex > div:first-child {
+                margin-top: 0;
+            }
+            #weekly-navigation {
+                flex-direction: row;
+            }
+            #weekly-navigation > button {
+                padding: 0;
+            }
+            #weekly-range {
+                font-size: 1rem;
+                text-align: center;
+                margin: 0 4px;
+            }
+            .class-cell .text-2xl {
+              font-size: 1.5rem;
+            }
+            .timetable-table .class-cell {
+                min-width: 100px;
+            }
+        }
+    </style>
+</head>
+<body class="bg-[var(--primary-bg-color)] text-[var(--text-color)]">
+
+    <div id="app" class="p-4 md:p-8 min-h-screen flex flex-col items-center">
+        <h1 class="text-3xl md:text-4xl font-bold mb-4 md:mb-8 text-center text-[var(--primary-800)]">⭐ 수업 일지 ⭐</h1>
+        <div id="auth-info" class="text-sm text-center mb-4 text-[var(--primary-700)] hidden"></div>
+
+        <div class="w-full flex flex-col md:flex-row justify-between items-center mb-6 md:mb-8">
+            <div class="flex space-x-2 md:space-x-4 mb-4 md:mb-0">
+                <button id="weekly-view-btn" class="px-4 py-2 md:px-6 md:py-3 bg-[var(--primary-500)] text-white rounded-full font-bold shadow-lg hover:bg-[var(--primary-700)] transition-colors">주간 보기</button>
+                <button id="monthly-view-btn" class="px-4 py-2 md:px-6 md:py-3 bg-[var(--primary-200)] text-[var(--primary-800)] rounded-full font-bold shadow-lg hover:bg-[var(--primary-100)] transition-colors">월간 보기</button>
+            </div>
+            
+            <!-- 엑셀 업로드/다운로드 및 색상 변경 버튼 -->
+            <div class="flex items-center space-x-2 md:space-x-4">
+                <input type="file" id="excel-file-input" class="hidden" accept=".xlsx, .xls">
+                <button id="upload-options-btn" class="cursor-pointer" title="학생 명단 파일 업로드/다운로드">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8 md:h-10 md:w-10 text-red-500 upload-icon" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
+                    </svg>
+                </button>
+                <div class="relative">
+                    <button id="color-picker-btn" class="cursor-pointer group" title="색상 변경">
+                        <!-- Blue heart SVG for color picker -->
+                        <svg class="h-8 w-8 md:h-10 md:w-10 text-blue-500 color-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">
+                          <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
+                        </svg>
+                    </button>
+                    <div id="color-options-modal" class="absolute top-full mt-2 right-0 bg-white p-4 rounded-lg shadow-xl hidden z-10 w-[200px]">
+                        <div class="modal-header">
+                            <h3 class="font-bold text-center text-sm text-[var(--primary-800)]">색상 변경</h3>
+                            <button id="close-color-options-modal-btn" class="text-gray-500 hover:text-gray-700 text-3xl font-bold">&times;</button>
+                        </div>
+                        <div class="flex flex-col space-y-2">
+                            <div class="flex items-center space-x-2">
+                                <label class="text-sm font-bold w-1/2 text-[var(--text-color)]">메인:</label>
+                                <input type="color" id="primary-color-input" class="w-1/2">
+                            </div>
+                            <div class="flex items-center space-x-2">
+                                <label class="text-sm font-bold w-1/2 text-[var(--text-color)]">보조:</label>
+                                <input type="color" id="secondary-color-input" class="w-1/2">
+                            </div>
+                            <div class="flex items-center space-x-2">
+                                <label class="text-sm font-bold w-1/2 text-[var(--text-color)]">강조:</label>
+                                <input type="color" id="accent-color-input" class="w-1/2">
+                            </div>
+                            <div class="mt-4 flex flex-col space-y-2">
+                                <button class="theme-button warm" data-theme="warm">따뜻한 노을</button>
+                                <button class="theme-button cool" data-theme="cool">시원한 바다</button>
+                                <button class="theme-button forest" data-theme="forest">푸른 숲</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 주간 보기 네비게이션 -->
+        <div id="weekly-navigation" class="w-full flex justify-center items-center mb-4 hidden">
+            <button id="prev-week-btn" class="px-2 py-2 md:px-4 md:py-2 text-[var(--primary-700)] hover:text-[var(--primary-800)] transition-colors">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
+                </svg>
+            </button>
+            <div id="weekly-range" class="mx-2 md:mx-4 text-sm md:text-xl font-bold text-[var(--primary-800)]"></div>
+            <button id="next-week-btn" class="px-2 py-2 md:px-4 md:py-2 text-[var(--primary-700)] hover:text-[var(--primary-800)] transition-colors">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
+                </svg>
+            </button>
+        </div>
+        
+        <div id="content" class="w-full flex justify-center">
+            <!-- Weekly or Monthly view will be rendered here -->
+        </div>
+
+        <!-- Student List Modal -->
+        <div id="student-modal" class="modal hidden">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h2 class="text-2xl font-bold text-[var(--primary-800)]">결석생 선택</h2>
+                    <button id="close-modal-btn" class="text-gray-500 hover:text-gray-700 text-3xl font-bold">&times;</button>
+                </div>
+                <p id="modal-class-name" class="text-center text-lg mb-4 text-[var(--primary-700)]"></p>
+                <div id="student-list" class="student-list">
+                    <!-- Student items will be dynamically generated here -->
+                </div>
+                <div class="mt-4 text-center">
+                    <button id="save-absentee-btn" class="px-6 py-2 bg-[var(--primary-500)] text-white rounded-full font-bold shadow-md hover:bg-[var(--primary-700)] transition-colors">저장</button>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Class Selection Modal for Excel Upload -->
+        <div id="class-select-modal" class="modal hidden">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h2 class="text-2xl font-bold text-[var(--primary-800)]">명단을 적용할 반 선택</h2>
+                    <button id="close-class-select-modal-btn" class="text-gray-500 hover:text-gray-700 text-3xl font-bold">&times;</button>
+                </div>
+                <div id="class-select-list" class="student-list">
+                    <!-- Class items will be dynamically generated here -->
+                </div>
+            </div>
+        </div>
+
+        <!-- Upload Options Modal -->
+        <div id="upload-options-modal" class="modal hidden">
+            <div class="modal-content text-center relative">
+                <h2 class="text-2xl font-bold text-[var(--primary-800)] mb-6">원하는 작업을 선택하세요</h2>
+                <div class="flex flex-col space-y-4">
+                    <button id="upload-file-btn" class="px-6 py-3 bg-[var(--primary-500)] text-white rounded-full font-bold shadow-md hover:bg-[var(--primary-700)] transition-colors">
+                        파일 업로드
+                    </button>
+                    <button id="download-form-btn" class="px-6 py-3 bg-green-500 text-white rounded-full font-bold shadow-md hover:bg-green-600 transition-colors">
+                        양식 다운로드
+                    </button>
+                </div>
+                <button id="close-upload-options-modal-btn" class="text-gray-500 hover:text-gray-700 text-3xl font-bold absolute top-3 right-5">&times;</button>
+            </div>
+        </div>
+
+        <!-- Feedback Message -->
+        <div id="feedback-message" class="hidden"></div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, getDoc, addDoc, setDoc, updateDoc, deleteDoc, onSnapshot, collection, query, where, getDocs, setLogLevel } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // Firebase 로깅 활성화
+        setLogLevel('debug');
+
+        // 전역 변수 설정
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : {};
+        const initialAuthToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+
+        let app, auth, db;
+        let userId = null;
+        let isAuthReady = false;
+        let currentWeekOffset = 0; // 주간 보기 오프셋
+
+        const contentDiv = document.getElementById('content');
+        const weeklyViewBtn = document.getElementById('weekly-view-btn');
+        const monthlyViewBtn = document.getElementById('monthly-view-btn');
+        const weeklyNav = document.getElementById('weekly-navigation');
+        const prevWeekBtn = document.getElementById('prev-week-btn');
+        const nextWeekBtn = document.getElementById('next-week-btn');
+        const weeklyRange = document.getElementById('weekly-range');
+        const authInfo = document.getElementById('auth-info');
+        const studentModal = document.getElementById('student-modal');
+        const closeModalBtn = document.getElementById('close-modal-btn');
+        const saveAbsenteeBtn = document.getElementById('save-absentee-btn');
+        const studentListDiv = document.getElementById('student-list');
+        const modalClassName = document.getElementById('modal-class-name');
+        const excelFileInput = document.getElementById('excel-file-input');
+        const feedbackMessageDiv = document.getElementById('feedback-message');
+        const classSelectModal = document.getElementById('class-select-modal');
+        const closeClassSelectModalBtn = document.getElementById('close-class-select-modal-btn');
+        const classSelectListDiv = document.getElementById('class-select-list');
+        
+        // 새로 추가된 UI 요소
+        const uploadOptionsBtn = document.getElementById('upload-options-btn');
+        const uploadOptionsModal = document.getElementById('upload-options-modal');
+        const uploadFileBtn = document.getElementById('upload-file-btn');
+        const downloadFormBtn = document.getElementById('download-form-btn');
+        const closeUploadOptionsModalBtn = document.getElementById('close-upload-options-modal-btn');
+        
+        // 색상 변경 관련 요소
+        const colorPickerBtn = document.getElementById('color-picker-btn');
+        const colorOptionsModal = document.getElementById('color-options-modal');
+        const closeColorOptionsModalBtn = document.getElementById('close-color-options-modal-btn'); // 새로 추가된 닫기 버튼
+        const primaryColorInput = document.getElementById('primary-color-input');
+        const secondaryColorInput = document.getElementById('secondary-color-input');
+        const accentColorInput = document.getElementById('accent-color-input');
+        const themeButtons = document.querySelectorAll('.theme-button');
+
+        const colorThemes = {
+            warm: {
+                primary: '#f43f5e', // rose
+                secondary: '#fffbe6', // amber
+                accent: '#f9a8d4', // pink
+            },
+            cool: {
+                primary: '#3b82f6', // blue
+                secondary: '#f0f9ff', // light blue
+                accent: '#67e8f9', // cyan
+            },
+            forest: {
+                primary: '#16a34a', // green
+                secondary: '#f0fdf4', // light green
+                accent: '#84cc16', // lime
+            }
+        };
+        
+        let selectedPeriod = null;
+        let selectedAbsentees = [];
+        let timetableData = {};
+        let tempStudentList = [];
+        let studentLists = {};
+        
+        const TIMETABLE_COLLECTION = `artifacts/${appId}/users/{userId}/timetable`;
+        const STUDENT_LISTS_DOC = `artifacts/${appId}/users/{userId}/studentLists/students`;
+
+        // 시간표 데이터
+        const defaultTimetable = {
+            '월': {
+                '1': '✅', '2': '3-1', '3': '✅', '4': '3-4', '5': '✅', '6': '3-8', '7': '✅'
+            },
+            '화': {
+                '1': '3-5', '2': '✅', '3': '3-10', '4': '✅', '5': '✅', '6': '3-1', '7': '동아리'
+            },
+            '수': {
+                '1': '3-3', '2': '✅', '3': '3-6', '4': '3-11', '5': '✅', '6': '3-4', '7': '✅'
+            },
+            '목': {
+                '1': '✅', '2': '3-2', '3': '3-7', '4': '✅', '5': '3-9', '6': '3-5', '7': '✅'
+            },
+            '금': {
+                '1': '3-6', '2': '3-7', '3': '✅', '4': '3-3', '5': '3-2', '6': '✅', '7': '✅'
+            }
+        };
+        
+        const koreanDays = ['일', '월', '화', '수', '목', '금', '토'];
+
+        // 데이터 로드 및 UI 렌더링
+        const loadData = () => {
+            if (!isAuthReady || !userId) return;
+
+            const userTimetableRef = collection(db, TIMETABLE_COLLECTION.replace('{userId}', userId));
+            const studentListsRef = doc(db, STUDENT_LISTS_DOC.replace('{userId}', userId));
+
+            // 시간표 데이터 로드
+            onSnapshot(userTimetableRef, (snapshot) => {
+                timetableData = {};
+                snapshot.forEach((doc) => {
+                    timetableData[doc.id] = doc.data();
+                });
+                // 학생 명단 로드 후 렌더링
+                loadStudentLists();
+            }, (error) => {
+                console.error("Error fetching timetable data: ", error);
+            });
+
+            // 학생 명단 로드
+            const loadStudentLists = () => {
+                onSnapshot(studentListsRef, (docSnap) => {
+                    if (docSnap.exists()) {
+                        studentLists = JSON.parse(docSnap.data().data);
+                    } else {
+                        studentLists = {}; // 문서가 없으면 빈 객체로 초기화
+                    }
+                    // 현재 활성화된 보기에 따라 렌더링
+                    if (weeklyViewBtn.classList.contains('bg-[var(--primary-500)]')) {
+                        renderWeeklyView(currentWeekOffset);
+                    } else {
+                        renderMonthlyView();
+                    }
+                }, (error) => {
+                    console.error("Error fetching student lists: ", error);
+                });
+            };
+        };
+
+        const saveData = async (date, period, data) => {
+            if (!isAuthReady || !userId) return;
+            const docId = `${date}-${period}`;
+            const docRef = doc(db, TIMETABLE_COLLECTION.replace('{userId}', userId), docId);
+            try {
+                await setDoc(docRef, data, { merge: true });
+                console.log("Document successfully written!");
+            } catch (e) {
+                console.error("Error writing document: ", e);
+            }
+        };
+        
+        const saveStudentList = async (classId, list) => {
+            if (!isAuthReady || !userId) return;
+            const docRef = doc(db, STUDENT_LISTS_DOC.replace('{userId}', userId));
+            studentLists[classId] = list;
+            try {
+                await setDoc(docRef, { data: JSON.stringify(studentLists) }, { merge: true });
+                showFeedbackMessage(`${classId}반 학생 명단이 업데이트되었습니다.`, 3000);
+            } catch (e) {
+                console.error("Error saving student list: ", e);
+            }
+        };
+
+        // 날짜 포맷 함수
+        const formatDate = (date) => {
+            const year = date.getFullYear();
+            const month = String(date.getMonth() + 1).padStart(2, '0');
+            const day = String(date.getDate()).padStart(2, '0');
+            return `${year}-${month}-${day}`;
+        };
+        
+        // 날짜 범위 포맷 함수
+        const formatWeekRange = (dates) => {
+            const startDate = dates[0];
+            const endDate = dates[dates.length - 1];
+            
+            const startMonth = startDate.getMonth() + 1;
+            const startDay = startDate.getDate();
+            const endMonth = endDate.getMonth() + 1;
+            const endDay = endDate.getDate();
+            
+            return `${startMonth}월 ${startDay}일 - ${endMonth}월 ${endDay}일`;
+        };
+        
+        // 피드백 메시지 표시 함수
+        const showFeedbackMessage = (message, duration = 3000) => {
+            feedbackMessageDiv.textContent = message;
+            feedbackMessageDiv.classList.remove('hidden');
+            setTimeout(() => {
+                feedbackMessageDiv.classList.add('hidden');
+            }, duration);
+        };
+
+        // 주간 보기 렌더링
+        const renderWeeklyView = (offset = 0) => {
+            weeklyNav.classList.remove('hidden');
+            
+            let tableHTML = `
+                <div class="container rounded-xl shadow-lg bg-white p-2 md:p-4">
+                    <table class="timetable-table w-full border-collapse">
+                        <thead>
+                            <tr class="bg-[var(--primary-200)] text-[var(--primary-800)]">
+                                <th class="p-1 md:p-2 border border-[var(--primary-200)] text-xs md:text-base"></th>
+            `;
+
+            const today = new Date();
+            const dayOfWeek = today.getDay();
+            const startOfWeek = new Date(today.setDate(today.getDate() - (dayOfWeek === 0 ? 6 : dayOfWeek - 1)));
+            startOfWeek.setDate(startOfWeek.getDate() + offset * 7);
+
+            const weeklyDates = [];
+            for (let i = 0; i < 5; i++) {
+                const date = new Date(startOfWeek);
+                date.setDate(startOfWeek.getDate() + i);
+                weeklyDates.push(date);
+            }
+            
+            weeklyDates.forEach(date => {
+                const dayName = koreanDays[date.getDay()];
+                const formattedDate = `${date.getMonth() + 1}/${date.getDate()}`;
+                tableHTML += `<th class="p-1 md:p-2 border border-[var(--primary-200)] text-xs md:text-base">${dayName} (${formattedDate})</th>`;
+            });
+            
+            tableHTML += `
+                            </tr>
+                        </thead>
+                        <tbody>
+            `;
+
+            const periods = ['1교시', '2교시', '3교시', '4교시', '5교시', '6교시', '7교시'];
+
+            for (let i = 0; i < periods.length; i++) {
+                tableHTML += `<tr class="bg-[var(--primary-100)]">`;
+                tableHTML += `<td class="p-1 md:p-2 font-bold text-center border border-[var(--primary-200)] text-[var(--primary-800)] text-sm md:text-base">${periods[i]}</td>`;
+                for (let j = 0; j < weeklyDates.length; j++) {
+                    const date = weeklyDates[j];
+                    const koreanDay = koreanDays[date.getDay()];
+                    const period = i + 1;
+                    const classId = defaultTimetable[koreanDay][period];
+                    const formattedDate = formatDate(date);
+                    const docId = `${formattedDate}-${period}`;
+                    const savedData = timetableData[docId] || { progress: '', absentees: '' };
+                    const isPink = savedData.absentees && savedData.absentees.length > 0;
+                    const cellClass = `p-1 md:p-2 border border-[var(--primary-200)] text-center relative ${isPink ? 'bg-[var(--accent-color)]' : ''}`;
+
+                    tableHTML += `<td class="${cellClass}">`;
+
+                    if (classId === '✅') {
+                        const emojis = ['😊', '📚', '🎨', '🎶', '🌈', '🎉', '🍀', '✨'];
+                        tableHTML += `<div class="text-xl md:text-2xl">${emojis[Math.floor(Math.random() * emojis.length)]}</div>`;
+                    } else {
+                        tableHTML += `
+                            <div class="class-cell flex flex-col items-center justify-center p-1 md:p-2 rounded-lg bg-[var(--primary-100)] shadow-sm transition-transform duration-200 ease-in-out hover:scale-105" data-class-id="${classId}" data-date="${formattedDate}" data-period="${period}">
+                                <div class="font-bold text-xs md:text-lg mb-1 md:mb-2 text-[var(--primary-800)]">${classId}</div>
+                                <div class="input-group w-full mb-1 md:mb-2">
+                                    <input type="text" placeholder="진도 기록" class="input-field text-xs md:text-sm" value="${savedData.progress}" data-type="progress">
+                                </div>
+                                <div class="input-group w-full">
+                                    <input type="text" placeholder="결석생" class="input-field text-xs md:text-sm" value="${savedData.absentees}" readonly data-type="absentees">
+                                </div>
+                            </div>
+                        `;
+                    }
+
+                    tableHTML += `</td>`;
+                }
+                tableHTML += `</tr>`;
+            }
+
+            tableHTML += `
+                        </tbody>
+                    </table>
+                </div>
+            `;
+            contentDiv.innerHTML = tableHTML;
+            weeklyRange.textContent = formatWeekRange(weeklyDates);
+            attachInputListeners();
+            attachCellListeners();
+        };
+
+        // 월간 보기 렌더링
+        const renderMonthlyView = () => {
+            weeklyNav.classList.add('hidden');
+            const today = new Date();
+            const year = today.getFullYear();
+            const month = today.getMonth();
+            const firstDayOfMonth = new Date(year, month, 1);
+            const lastDayOfMonth = new Date(year, month + 1, 0);
+            const daysInMonth = lastDayOfMonth.getDate();
+            const startDayOfWeek = firstDayOfMonth.getDay(); // 0 for Sunday, 1 for Monday
+
+            let calendarHTML = `
+                <div class="container rounded-xl shadow-lg bg-white p-2 md:p-4">
+                    <h2 class="text-xl md:text-2xl font-bold text-center text-[var(--primary-800)] mb-2 md:mb-4">${year}년 ${month + 1}월</h2>
+                    <div class="grid grid-cols-7 gap-1 md:gap-2 text-center text-xs md:text-sm font-bold text-[var(--primary-700)]">
+                        <div>일</div><div>월</div><div>화</div><div>수</div><div>목</div><div>금</div><div>토</div>
+                    </div>
+                    <div class="grid grid-cols-7 gap-1 md:gap-2 text-center text-[var(--text-color)] mt-1 md:mt-2">
+            `;
+
+            // 빈 칸 채우기
+            for (let i = 0; i < startDayOfWeek; i++) {
+                calendarHTML += `<div class="p-2"></div>`;
+            }
+
+            // 날짜 채우기
+            for (let day = 1; day <= daysInMonth; day++) {
+                const currentDate = new Date(year, month, day);
+                const dayOfWeek = currentDate.getDay(); // 0 for Sun, 1 for Mon, ...
+                const koreanDay = koreanDays[dayOfWeek];
+                const dayClasses = `p-1 md:p-2 border rounded-md border-[var(--primary-200)] bg-[var(--primary-50)] flex flex-col items-center`;
+
+                calendarHTML += `<div class="${dayClasses}">`;
+                calendarHTML += `<span class="font-bold text-sm md:text-lg">${day}</span>`;
+
+                if (koreanDay !== '일' && koreanDay !== '토') {
+                    const classesForDay = defaultTimetable[koreanDay];
+                    if (classesForDay) {
+                        for (const period in classesForDay) {
+                            const classId = classesForDay[period];
+                            if (classId !== '✅') {
+                                const formattedDate = formatDate(currentDate);
+                                const docId = `${formattedDate}-${period}`;
+                                const savedData = timetableData[docId] || { progress: '', absentees: '' };
+                                const absenteesCount = savedData.absentees.split(',').filter(s => s.trim()).length;
+                                const cardClass = `monthly-class-card w-full mt-1 p-1 text-xs rounded-md shadow-sm cursor-pointer transition-transform hover:scale-105`;
+                                const absentClass = absenteesCount > 0 ? 'absent-card' : '';
+                                
+                                calendarHTML += `
+                                    <div class="${cardClass} ${absentClass} class-cell" data-class-id="${classId}" data-date="${formattedDate}" data-period="${period}">
+                                        <div class="font-bold">${classId} (${period}교시)</div>
+                                        ${absenteesCount > 0 ? `<div class="text-red-600 font-bold">${absenteesCount}명 결석</div>` : ''}
+                                    </div>
+                                `;
+                            }
+                        }
+                    }
+                }
+
+                calendarHTML += `</div>`;
+            }
+
+            calendarHTML += `
+                    </div>
+                </div>
+            `;
+            contentDiv.innerHTML = calendarHTML;
+            attachCellListeners(); // 월간 보기에서도 셀 클릭 이벤트 리스너를 다시 연결
+        };
+
+        const attachInputListeners = () => {
+            const inputs = document.querySelectorAll('.input-field');
+            inputs.forEach(input => {
+                input.addEventListener('change', (e) => {
+                    const cell = e.target.closest('.class-cell');
+                    const date = cell.dataset.date;
+                    const period = cell.dataset.period;
+                    const type = e.target.dataset.type;
+                    const value = e.target.value;
+                    
+                    const data = timetableData[`${date}-${period}`] || {};
+                    data[type] = value;
+                    saveData(date, period, data);
+                });
+            });
+        };
+
+        const attachCellListeners = () => {
+            const classCells = document.querySelectorAll('.class-cell');
+            classCells.forEach(cell => {
+                cell.addEventListener('click', (e) => {
+                    // input 태그 클릭은 제외
+                    if (e.target.tagName.toLowerCase() === 'input') return;
+
+                    selectedPeriod = e.currentTarget;
+                    const classId = selectedPeriod.dataset.classId;
+                    const date = selectedPeriod.dataset.date;
+                    const period = selectedPeriod.dataset.period;
+                    
+                    const dateObj = new Date(date);
+                    const dayName = koreanDays[dateObj.getDay()];
+                    modalClassName.textContent = `${date} (${dayName}) ${period}교시 - ${classId}반`;
+                    
+                    const savedData = timetableData[`${date}-${period}`] || {};
+                    const absenteesString = savedData.absentees || '';
+                    selectedAbsentees = absenteesString.split(',').map(s => s.trim()).filter(s => s);
+
+                    renderStudentList(classId);
+                    studentModal.classList.remove('hidden');
+                });
+            });
+        };
+
+        const init = () => {
+            if (Object.keys(firebaseConfig).length > 0) {
+                app = initializeApp(firebaseConfig);
+                auth = getAuth(app);
+                db = getFirestore(app);
+
+                onAuthStateChanged(auth, async (user) => {
+                    if (!user) {
+                        try {
+                            if (initialAuthToken) {
+                                await signInWithCustomToken(auth, initialAuthToken);
+                            } else {
+                                await signInAnonymously(auth);
+                            }
+                        } catch (error) {
+                            console.error("Firebase auth error:", error);
+                        }
+                    } else {
+                        userId = user.uid;
+                        isAuthReady = true;
+                        loadData();
+                    }
+                });
+            } else {
+                isAuthReady = true;
+                // Firebase 미설정 시 기본 시간표 및 더미 학생 명단 사용
+                studentLists = {
+                    '3-1': ['1번 김민지', '2번 이서준', '3번 박하은', '4번 최도윤', '5번 정유진', '6번 한지우'],
+                    '3-2': ['1번 송지훈', '2번 오예림', '3번 강승현', '4번 홍주아', '5번 윤재현', '6번 임서연'],
+                    '3-3': ['1번 김지민', '2번 이준서', '3번 박서연', '4번 최우진', '5번 정서현', '6번 한선우'],
+                    '3-4': ['1번 송민준', '2번 오채은', '3번 강동현', '4번 홍가영', '5번 윤서준', '6번 임예진'],
+                    '3-5': ['1번 김준우', '2번 이수빈', '3번 박민준', '4번 최수아', '5번 정우혁', '6번 한아름'],
+                    '3-6': ['1번 송우진', '2번 오민서', '3번 강지우', '4번 홍시우', '5번 윤지민', '6번 임태호'],
+                    '3-7': ['1번 김도현', '2번 이서진', '3번 박지후', '4번 최윤서', '5번 정민서', '6번 한지훈'],
+                    '3-8': ['1번 송현우', '2번 오서현', '3번 강태민', '4번 홍은서', '5번 윤준서', '6번 임서준'],
+                    '3-9': ['1번 김진우', '2번 이나윤', '3번 박현서', '4번 최시윤', '5번 정서윤', '6번 한서윤'],
+                    '3-10': ['1번 송윤서', '2번 오재민', '3번 강수민', '4번 홍지훈', '5번 윤지훈', '6번 임지훈'],
+                    '3-11': ['1번 김준서', '2번 이가은', '3번 박주원', '4번 최현서', '5번 정예준', '6번 한아윤'],
+                };
+                renderWeeklyView();
+                console.warn("Firebase config is missing. Data will not be saved.");
+            }
+        };
+        
+        // 엑셀 파일 처리 함수
+        const handleExcelUpload = (event) => {
+            const file = event.target.files[0];
+            if (!file) {
+                return;
+            }
+            
+            showFeedbackMessage('파일을 업로드 중입니다...', 5000);
+
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                const data = new Uint8Array(e.target.result);
+                const workbook = XLSX.read(data, { type: 'array' });
+                
+                // 첫 번째 시트의 학생 명단 추출
+                const firstSheetName = workbook.SheetNames[0];
+                const worksheet = workbook.Sheets[firstSheetName];
+                const sheetData = XLSX.utils.sheet_to_json(worksheet, { header: 1 });
+                // 번호와 이름을 합쳐서 저장
+                tempStudentList = sheetData.slice(1).map(row => {
+                    if (row && row[0] && row[1]) {
+                        return `${row[0]}번 ${row[1]}`;
+                    }
+                    return null;
+                }).filter(name => name);
+                
+                showFeedbackMessage('학생 명단이 성공적으로 불러와졌습니다. 적용할 반을 선택하세요.', 3000);
+                
+                renderClassSelectList();
+                classSelectModal.classList.remove('hidden');
+            };
+            reader.readAsArrayBuffer(file);
+        };
+        
+        // 엑셀 양식 다운로드 함수
+        const downloadExcelTemplate = () => {
+            const data = [['번호', '이름']];
+            const ws = XLSX.utils.aoa_to_sheet(data);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, "학생 명단 양식");
+            XLSX.writeFile(wb, "학생_명단_양식.xlsx");
+            showFeedbackMessage('엑셀 양식이 다운로드되었습니다.', 3000);
+        };
+
+        const renderClassSelectList = () => {
+            classSelectListDiv.innerHTML = '';
+            const classList = Object.keys(studentLists);
+            
+            classList.forEach(classId => {
+                const classItem = document.createElement('div');
+                classItem.className = `student-item rounded-lg shadow-sm`;
+                classItem.textContent = classId;
+                classItem.dataset.classId = classId;
+                classItem.addEventListener('click', () => {
+                    saveStudentList(classId, tempStudentList);
+                    classSelectModal.classList.add('hidden');
+                });
+                classSelectListDiv.appendChild(classItem);
+            });
+        };
+
+        // 색상 변경 함수
+        const hexToHsl = (hex) => {
+            const [r, g, b] = [
+                parseInt(hex.slice(1, 3), 16),
+                parseInt(hex.slice(3, 5), 16),
+                parseInt(hex.slice(5, 7), 16)
+            ].map(val => val / 255);
+        
+            const max = Math.max(r, g, b);
+            const min = Math.min(r, g, b);
+            let h, s, l = (max + min) / 2;
+        
+            if (max === min) {
+                h = s = 0;
+            } else {
+                const d = max - min;
+                s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+                switch (max) {
+                    case r: h = (g - b) / d + (g < b ? 6 : 0); break;
+                    case g: h = (b - r) / d + 2; break;
+                    case b: h = (r - g) / d + 4; break;
+                }
+                h /= 6;
+            }
+        
+            return [h * 360, s * 100, l * 100];
+        };
+        
+        const hslToHex = (h, s, l) => {
+            l /= 100;
+            const a = s * Math.min(l, 1 - l) / 100;
+            const f = n => {
+                const k = (n + h / 30) % 12;
+                const color = l - a * Math.max(Math.min(k - 3, 9 - k, 1), -1);
+                return Math.round(255 * color).toString(16).padStart(2, '0');
+            };
+            return `#${f(0)}${f(8)}${f(4)}`;
+        };
+        
+        const updateThemeColors = (primaryHex, secondaryHex, accentHex) => {
+            const root = document.documentElement;
+        
+            // Update primary colors
+            const [ph, ps, pl] = hexToHsl(primaryHex);
+            root.style.setProperty('--primary-500', hslToHex(ph, ps, 50));
+            root.style.setProperty('--primary-200', hslToHex(ph, ps, 85));
+            root.style.setProperty('--primary-100', hslToHex(ph, ps, 90));
+            root.style.setProperty('--primary-50', hslToHex(ph, ps, 95));
+            root.style.setProperty('--primary-700', hslToHex(ph, ps, 40));
+            root.style.setProperty('--primary-800', hslToHex(ph, ps, 30));
+        
+            // Update secondary background
+            root.style.setProperty('--secondary-bg-color', secondaryHex);
+        
+            // Update accent color
+            root.style.setProperty('--accent-color', accentHex);
+        
+            // Update body background
+            root.style.setProperty('--primary-bg-color', hslToHex(ph, ps, 95));
+        
+            showFeedbackMessage('테마 색상이 변경되었습니다.', 2000);
+        };
+        
+        const applyTheme = (themeName) => {
+            const theme = colorThemes[themeName];
+            if (theme) {
+                primaryColorInput.value = theme.primary;
+                secondaryColorInput.value = theme.secondary;
+                accentColorInput.value = theme.accent;
+                updateThemeColors(theme.primary, theme.secondary, theme.accent);
+            }
+        };
+
+        // 이벤트 리스너
+        weeklyViewBtn.addEventListener('click', () => {
+            weeklyViewBtn.classList.remove('bg-[var(--primary-200)]', 'text-[var(--primary-800)]');
+            weeklyViewBtn.classList.add('bg-[var(--primary-500)]', 'text-white');
+            monthlyViewBtn.classList.remove('bg-[var(--primary-500)]', 'text-white');
+            monthlyViewBtn.classList.add('bg-[var(--primary-200)]', 'text-[var(--primary-800)]');
+            currentWeekOffset = 0;
+            renderWeeklyView(currentWeekOffset);
+        });
+
+        monthlyViewBtn.addEventListener('click', () => {
+            monthlyViewBtn.classList.remove('bg-[var(--primary-200)]', 'text-[var(--primary-800)]');
+            monthlyViewBtn.classList.add('bg-[var(--primary-500)]', 'text-white');
+            weeklyViewBtn.classList.remove('bg-[var(--primary-500)]', 'text-white');
+            weeklyViewBtn.classList.add('bg-[var(--primary-200)]', 'text-[var(--primary-800)]');
+            weeklyNav.classList.add('hidden');
+            renderMonthlyView();
+        });
+
+        prevWeekBtn.addEventListener('click', () => {
+            currentWeekOffset--;
+            renderWeeklyView(currentWeekOffset);
+        });
+
+        nextWeekBtn.addEventListener('click', () => {
+            currentWeekOffset++;
+            renderWeeklyView(currentWeekOffset);
+        });
+
+        closeModalBtn.addEventListener('click', () => {
+            studentModal.classList.add('hidden');
+        });
+        
+        closeClassSelectModalBtn.addEventListener('click', () => {
+            classSelectModal.classList.add('hidden');
+        });
+
+        // 엑셀 옵션 모달 열기
+        uploadOptionsBtn.addEventListener('click', () => {
+            uploadOptionsModal.classList.remove('hidden');
+        });
+
+        // 엑셀 옵션 모달 닫기
+        closeUploadOptionsModalBtn.addEventListener('click', () => {
+            uploadOptionsModal.classList.add('hidden');
+        });
+
+        // '파일 업로드' 버튼 클릭 시
+        uploadFileBtn.addEventListener('click', () => {
+            excelFileInput.click();
+            uploadOptionsModal.classList.add('hidden');
+        });
+
+        // '양식 다운로드' 버튼 클릭 시
+        downloadFormBtn.addEventListener('click', () => {
+            downloadExcelTemplate();
+            uploadOptionsModal.classList.add('hidden');
+        });
+
+        // 색상 선택 모달 토글
+        colorPickerBtn.addEventListener('click', (event) => {
+            event.stopPropagation();
+            colorOptionsModal.classList.toggle('hidden');
+        });
+
+        // 색상 옵션 모달 닫기
+        closeColorOptionsModalBtn.addEventListener('click', () => {
+            colorOptionsModal.classList.add('hidden');
+        });
+
+        // 개별 색상 변경 시 테마 업데이트
+        primaryColorInput.addEventListener('change', (e) => {
+            updateThemeColors(e.target.value, secondaryColorInput.value, accentColorInput.value);
+        });
+        secondaryColorInput.addEventListener('change', (e) => {
+            updateThemeColors(primaryColorInput.value, e.target.value, accentColorInput.value);
+        });
+        accentColorInput.addEventListener('change', (e) => {
+            updateThemeColors(primaryColorInput.value, secondaryColorInput.value, e.target.value);
+        });
+        
+        themeButtons.forEach(button => {
+            button.addEventListener('click', (e) => {
+                const themeName = e.target.dataset.theme;
+                applyTheme(themeName);
+                colorOptionsModal.classList.add('hidden');
+            });
+        });
+
+        saveAbsenteeBtn.addEventListener('click', () => {
+            const absenteesString = selectedAbsentees.join(', ');
+            const date = selectedPeriod.dataset.date;
+            const period = selectedPeriod.dataset.period;
+            
+            // 주간 보기와 월간 보기 모두에서 absentees input 업데이트
+            const absenteeInput = document.querySelector(`.class-cell[data-date="${date}"][data-period="${period}"] input[data-type="absentees"]`);
+            if (absenteeInput) {
+                absenteeInput.value = absenteesString;
+            }
+
+            const data = timetableData[`${date}-${period}`] || {};
+            data.absentees = absenteesString;
+            saveData(date, period, data);
+
+            studentModal.classList.add('hidden');
+        });
+
+        excelFileInput.addEventListener('change', handleExcelUpload);
+
+        init();
+    </script>
+</body>
+</html>
